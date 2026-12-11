@@ -45,7 +45,9 @@ jobs:
           SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           echo "ANDROID_HOME=$SDK_ROOT" >> $GITHUB_ENV
           echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> $GITHUB_ENV
-          mkdir -p "$SDK_ROOT/licenses"
+          sudo mkdir -p "$SDK_ROOT/licenses" "$SDK_ROOT/platforms" "$SDK_ROOT/build-tools" 2>/dev/null || mkdir -p "$SDK_ROOT/licenses" "$SDK_ROOT/platforms" "$SDK_ROOT/build-tools"
+          sudo chown "$(id -u):$(id -g)" "$SDK_ROOT" "$SDK_ROOT/licenses" "$SDK_ROOT/platforms" "$SDK_ROOT/build-tools" 2>/dev/null || true
+          sudo chmod -R u+rwX "$SDK_ROOT/licenses" 2>/dev/null || true
           printf "\n24333f8a63b6825ea9c5514f83c2829b004d1fee\n8933bad161af4178b1185d1a37fbf41ea5269c55\nd56f5187479451eabf01fb78af6dfcb131a6481e\ne9acab5b5fbb560a72cfaecce8946896ff6aab9d\n" > "$SDK_ROOT/licenses/android-sdk-license"
           printf "\n84831b9409646a918e30573bab4c9c91346d8abd\n" > "$SDK_ROOT/licenses/android-sdk-preview-license"
           printf "\n33b6a2b64607f11b759f320ef9dff4ae5c47d97a\n" > "$SDK_ROOT/licenses/google-gdk-license"
@@ -62,10 +64,12 @@ jobs:
           if [ -d "android-studio-project" ]; then ANDROID_DIR="android-studio-project"; fi
           if [ -d "ShopTimeMaster" ]; then ANDROID_DIR="ShopTimeMaster"; fi
           cd "$ANDROID_DIR"
-          rm -f local.properties
-          gradle assembleDebug --no-daemon
+          rm -rf local.properties .gradle app/build dist-apk
+          gradle assembleDebug --no-daemon --stacktrace
           mkdir -p dist-apk
-          cp app/build/outputs/apk/debug/*.apk dist-apk/SHOP-TIME-MASTER-v3.0.0-native.apk
+          APK_FILE=$(find app/build/outputs/apk/debug -maxdepth 1 -name '*.apk' | head -n 1)
+          if [ -z "$APK_FILE" ]; then echo "No APK produced"; exit 1; fi
+          cp "$APK_FILE" dist-apk/SHOP-TIME-MASTER-v3.0.0-native.apk
 
       - name: Upload Native APK Artifact
         uses: actions/upload-artifact@v4
